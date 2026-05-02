@@ -23,6 +23,17 @@ const (
 	ThemeAccessible ThemeName = "accessible"
 )
 
+const (
+	ChartTypeAuto         = ""             // empty string = use default
+	ChartTypeSparkline    = "sparkline"    // stats text + sparkline bars
+	ChartTypeBar          = "bar"          // asciigraph bar chart (discrete)
+	ChartTypeLine         = "line"         // asciigraph continuous line
+	ChartTypeHeatmap      = "heatmap"      // GitHub-style grid
+	ChartTypeStrip        = "strip"        // compact 7-day row
+	ChartTypeDistribution = "distribution" // star rating + histogram
+	ChartTypeText         = "text"         // plain text list
+)
+
 type Tracker struct {
 	ID            string      `json:"id"`
 	Name          string      `json:"name"`
@@ -32,6 +43,7 @@ type Tracker struct {
 	WeeklyTarget  *float64    `json:"weekly_target,omitempty"`  // sum over calendar week; nil = none
 	MonthlyTarget *float64    `json:"monthly_target,omitempty"` // sum over calendar month; nil = none
 	Order         int         `json:"order"`
+	ChartType     string      `json:"chart_type,omitempty"`
 }
 
 func (t TrackerType) IsValid() bool {
@@ -60,6 +72,32 @@ func NewTracker(name string, t TrackerType) Tracker {
 		Type: t,
 		Unit: DefaultUnit(name, t),
 	}
+}
+
+func DefaultChartType(t TrackerType) string {
+	switch t {
+	case TrackerBinary:
+		return ChartTypeHeatmap
+	case TrackerDuration:
+		return ChartTypeSparkline
+	case TrackerCount:
+		return ChartTypeBar
+	case TrackerNumeric:
+		return ChartTypeLine
+	case TrackerRating:
+		return ChartTypeDistribution
+	case TrackerText:
+		return ChartTypeText
+	default:
+		return ChartTypeSparkline
+	}
+}
+
+func ResolveChartType(t Tracker) string {
+	if t.ChartType != ChartTypeAuto {
+		return t.ChartType
+	}
+	return DefaultChartType(t.Type)
 }
 
 type Category struct {
