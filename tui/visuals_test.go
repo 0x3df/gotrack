@@ -126,3 +126,17 @@ func TestRenderLineChartAscii_EmptyDataReturnsNoData(t *testing.T) {
 		t.Error("expected non-empty fallback")
 	}
 }
+
+func TestRenderLineChartAscii_FallsBackToStatsSeries(t *testing.T) {
+	tr := models.Tracker{Name: "Weight", Type: models.TrackerNumeric, Unit: "lb"}
+	stats := []float64{170, 169.5, 168.8, 169, 168.2}
+	// nil trendSeries — function should fall back to statsSeries for the chart
+	result := renderLineChartAscii(stats, nil, tr, 60)
+	if !strings.Contains(result, "Latest") {
+		t.Error("expected stats header")
+	}
+	// With 5 statsSeries points, a chart should appear (data >= 2)
+	if !strings.Contains(result, "last 5 days") {
+		t.Errorf("expected fallback chart caption 'last 5 days', got:\n%s", result)
+	}
+}

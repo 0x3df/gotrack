@@ -351,30 +351,7 @@ func renderLineChart(statsSeries, trendSeries []float64, t models.Tracker, cardW
 	}
 
 	latest := statsSeries[len(statsSeries)-1]
-	min, max, sum := statsSeries[0], statsSeries[0], 0.0
-	for _, v := range statsSeries {
-		if v < min {
-			min = v
-		}
-		if v > max {
-			max = v
-		}
-		sum += v
-	}
-	avg := sum / float64(len(statsSeries))
-
-	var lines []string
-	lines = append(lines, fmt.Sprintf("Latest: %s", formatValueWithUnit(latest, t)))
-	if len(statsSeries) >= 2 {
-		prev := statsSeries[len(statsSeries)-2]
-		arrow, color := deltaArrow(latest - prev)
-		arrowStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Bold(true)
-		lines = append(lines, fmt.Sprintf("vs prev: %s %s",
-			arrowStyle.Render(arrow), formatValueWithUnit(latest-prev, t)))
-	}
-	lines = append(lines, fmt.Sprintf("Avg: %s   Range: %s – %s",
-		formatAverageWithUnit(avg, t),
-		formatValueWithUnit(min, t), formatValueWithUnit(max, t)))
+	lines := renderStatsHeader(statsSeries, t)
 
 	// Short history: show recent values as an explicit list, which is far
 	// easier to read than a 2-point asciigraph.
@@ -497,31 +474,8 @@ func renderBarChart(statsSeries, trendSeries []float64, t models.Tracker, cardWi
 		return lipgloss.NewStyle().Foreground(lipgloss.Color(p.Muted)).Render("No entries yet.")
 	}
 
+	lines := renderStatsHeader(statsSeries, t)
 	latest := statsSeries[len(statsSeries)-1]
-	min, max, sum := statsSeries[0], statsSeries[0], 0.0
-	for _, v := range statsSeries {
-		if v < min {
-			min = v
-		}
-		if v > max {
-			max = v
-		}
-		sum += v
-	}
-	avg := sum / float64(len(statsSeries))
-
-	var lines []string
-	lines = append(lines, fmt.Sprintf("Latest: %s", formatValueWithUnit(latest, t)))
-	if len(statsSeries) >= 2 {
-		prev := statsSeries[len(statsSeries)-2]
-		arrow, color := deltaArrow(latest - prev)
-		arrowStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Bold(true)
-		lines = append(lines, fmt.Sprintf("vs prev: %s %s",
-			arrowStyle.Render(arrow), formatValueWithUnit(latest-prev, t)))
-	}
-	lines = append(lines, fmt.Sprintf("Avg: %s   Range: %s – %s",
-		formatAverageWithUnit(avg, t),
-		formatValueWithUnit(min, t), formatValueWithUnit(max, t)))
 
 	if len(trendSeries) >= 2 {
 		chartW := dashboardChartWidth(cardWidth)
@@ -560,31 +514,8 @@ func renderLineChartAscii(statsSeries, trendSeries []float64, t models.Tracker, 
 		return lipgloss.NewStyle().Foreground(lipgloss.Color(p.Muted)).Render("No entries yet.")
 	}
 
+	lines := renderStatsHeader(statsSeries, t)
 	latest := statsSeries[len(statsSeries)-1]
-	min, max, sum := statsSeries[0], statsSeries[0], 0.0
-	for _, v := range statsSeries {
-		if v < min {
-			min = v
-		}
-		if v > max {
-			max = v
-		}
-		sum += v
-	}
-	avg := sum / float64(len(statsSeries))
-
-	var lines []string
-	lines = append(lines, fmt.Sprintf("Latest: %s", formatValueWithUnit(latest, t)))
-	if len(statsSeries) >= 2 {
-		prev := statsSeries[len(statsSeries)-2]
-		arrow, color := deltaArrow(latest - prev)
-		arrowStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Bold(true)
-		lines = append(lines, fmt.Sprintf("vs prev: %s %s",
-			arrowStyle.Render(arrow), formatValueWithUnit(latest-prev, t)))
-	}
-	lines = append(lines, fmt.Sprintf("Avg: %s   Range: %s – %s",
-		formatAverageWithUnit(avg, t),
-		formatValueWithUnit(min, t), formatValueWithUnit(max, t)))
 
 	data := trendSeries
 	if len(data) < 2 {
@@ -617,6 +548,37 @@ func renderLineChartAscii(statsSeries, trendSeries []float64, t models.Tracker, 
 		lines = append(lines, ProgressBar(pct, progressWidth))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// renderStatsHeader returns the standard Latest / vs-prev / Avg+Range header
+// lines shared by all numeric-tracker card renderers.
+func renderStatsHeader(statsSeries []float64, t models.Tracker) []string {
+	latest := statsSeries[len(statsSeries)-1]
+	min, max, sum := statsSeries[0], statsSeries[0], 0.0
+	for _, v := range statsSeries {
+		if v < min {
+			min = v
+		}
+		if v > max {
+			max = v
+		}
+		sum += v
+	}
+	avg := sum / float64(len(statsSeries))
+
+	var lines []string
+	lines = append(lines, fmt.Sprintf("Latest: %s", formatValueWithUnit(latest, t)))
+	if len(statsSeries) >= 2 {
+		prev := statsSeries[len(statsSeries)-2]
+		arrow, color := deltaArrow(latest - prev)
+		arrowStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Bold(true)
+		lines = append(lines, fmt.Sprintf("vs prev: %s %s",
+			arrowStyle.Render(arrow), formatValueWithUnit(latest-prev, t)))
+	}
+	lines = append(lines, fmt.Sprintf("Avg: %s   Range: %s – %s",
+		formatAverageWithUnit(avg, t),
+		formatValueWithUnit(min, t), formatValueWithUnit(max, t)))
+	return lines
 }
 
 func deltaArrow(delta float64) (string, string) {
