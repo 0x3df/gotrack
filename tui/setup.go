@@ -59,6 +59,7 @@ type setupWiz struct {
 	customTrackerType   models.TrackerType
 	customTrackerUnit   string
 	customTrackerTarget string
+	customTrackerChart  models.ChartType
 	customAddAnother    bool
 	notice              string
 	abortMsg            tea.Msg
@@ -249,6 +250,15 @@ func (w *setupWiz) buildForm() {
 					}),
 			).WithHideFunc(func() bool { return !trackerNeedsUnit(w.customTrackerType) }),
 			huh.NewGroup(
+				huh.NewSelect[models.ChartType]().
+					Title("Chart type").
+					Description("How to visualize this tracker. Default picks the smart choice for the type.").
+					OptionsFunc(func() []huh.Option[models.ChartType] {
+						return chartTypeOptionsFor(w.customTrackerType)
+					}, &w.customTrackerType).
+					Value(&w.customTrackerChart),
+			).WithHideFunc(func() bool { return w.customTrackerType == models.TrackerText }),
+			huh.NewGroup(
 				huh.NewConfirm().
 					Title(fmt.Sprintf("Add another tracker to %s?", cat.Name)).
 					Value(&w.customAddAnother),
@@ -380,6 +390,9 @@ func (w *setupWiz) advance() {
 		tr := models.NewTracker(strings.TrimSpace(w.customTrackerName), w.customTrackerType)
 		tr.Order = len(cat.Trackers)
 		applyTrackerDetails(&tr, w.customTrackerUnit, w.customTrackerTarget)
+		if w.customTrackerChart != models.ChartTypeAuto {
+			tr.ChartType = w.customTrackerChart
+		}
 		cat.Trackers = append(cat.Trackers, tr)
 		if w.customAddAnother {
 			w.resetCustomTrackerDraft()
@@ -615,11 +628,47 @@ func (w *setupWiz) resetCustomTrackerDraft() {
 	w.customTrackerType = models.TrackerBinary
 	w.customTrackerUnit = ""
 	w.customTrackerTarget = ""
+	w.customTrackerChart = models.ChartTypeAuto
 	w.customAddAnother = false
 }
 
 func trackerNeedsUnit(t models.TrackerType) bool {
 	return t == models.TrackerDuration || t == models.TrackerCount || t == models.TrackerNumeric
+}
+
+func chartTypeOptionsFor(t models.TrackerType) []huh.Option[models.ChartType] {
+	switch t {
+	case models.TrackerBinary:
+		return []huh.Option[models.ChartType]{
+			huh.NewOption("Heatmap (default — GitHub-style grid)", models.ChartTypeHeatmap),
+			huh.NewOption("Strip (compact 7-day row)", models.ChartTypeStrip),
+		}
+	case models.TrackerDuration:
+		return []huh.Option[models.ChartType]{
+			huh.NewOption("Sparkline (default — trend + stats)", models.ChartTypeSparkline),
+			huh.NewOption("Line chart (asciigraph continuous line)", models.ChartTypeLine),
+			huh.NewOption("Bar chart (asciigraph daily bars)", models.ChartTypeBar),
+		}
+	case models.TrackerCount:
+		return []huh.Option[models.ChartType]{
+			huh.NewOption("Bar chart (default — daily discrete bars)", models.ChartTypeBar),
+			huh.NewOption("Sparkline (trend + stats)", models.ChartTypeSparkline),
+			huh.NewOption("Line chart (asciigraph continuous line)", models.ChartTypeLine),
+		}
+	case models.TrackerNumeric:
+		return []huh.Option[models.ChartType]{
+			huh.NewOption("Line chart (default — asciigraph continuous)", models.ChartTypeLine),
+			huh.NewOption("Sparkline (trend + stats)", models.ChartTypeSparkline),
+			huh.NewOption("Bar chart (asciigraph daily bars)", models.ChartTypeBar),
+		}
+	case models.TrackerRating:
+		return []huh.Option[models.ChartType]{
+			huh.NewOption("Distribution (default — stars + histogram)", models.ChartTypeDistribution),
+			huh.NewOption("Sparkline (trend + stats)", models.ChartTypeSparkline),
+		}
+	default:
+		return nil
+	}
 }
 
 func applyTrackerDetails(tr *models.Tracker, unitInput, targetInput string) {

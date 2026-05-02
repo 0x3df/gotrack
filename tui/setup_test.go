@@ -22,6 +22,10 @@ func TestSetupCustomTrackerForm_HidesUnitForNonUnitTypes(t *testing.T) {
 	w.buildForm()
 
 	form := batchUpdateForm(w.form, w.form.Init()).(*huh.Form)
+	// Advance past group 1 (name/type); hidden unit+target groups are skipped,
+	// landing on chart type group (visible for Binary).
+	form = batchUpdateForm(form, form.NextGroup()).(*huh.Form)
+	// Advance past chart type group to reach the confirm group.
 	view := stripFormView(batchUpdateForm(form, form.NextGroup()).(*huh.Form))
 	if strings.Contains(view, "Unit") || !strings.Contains(view, "Add another tracker") {
 		t.Fatalf("custom tracker form should skip unit input for non-unit tracker types\n%s", view)
