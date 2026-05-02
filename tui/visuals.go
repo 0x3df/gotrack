@@ -489,6 +489,136 @@ func renderRatingCard(statsSeries, trendSeries []float64, t models.Tracker, card
 	return strings.Join(header, "\n") + "\n" + strings.Join(distLines, "\n")
 }
 
+// renderBarChart renders stats + asciigraph line for discrete count trackers
+// where per-day magnitude matters more than a smoothed trend.
+func renderBarChart(statsSeries, trendSeries []float64, t models.Tracker, cardWidth int) string {
+	p := palette()
+	if len(statsSeries) == 0 {
+		return lipgloss.NewStyle().Foreground(lipgloss.Color(p.Muted)).Render("No entries yet.")
+	}
+
+	latest := statsSeries[len(statsSeries)-1]
+	min, max, sum := statsSeries[0], statsSeries[0], 0.0
+	for _, v := range statsSeries {
+		if v < min {
+			min = v
+		}
+		if v > max {
+			max = v
+		}
+		sum += v
+	}
+	avg := sum / float64(len(statsSeries))
+
+	var lines []string
+	lines = append(lines, fmt.Sprintf("Latest: %s", formatValueWithUnit(latest, t)))
+	if len(statsSeries) >= 2 {
+		prev := statsSeries[len(statsSeries)-2]
+		arrow, color := deltaArrow(latest - prev)
+		arrowStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Bold(true)
+		lines = append(lines, fmt.Sprintf("vs prev: %s %s",
+			arrowStyle.Render(arrow), formatValueWithUnit(latest-prev, t)))
+	}
+	lines = append(lines, fmt.Sprintf("Avg: %s   Range: %s – %s",
+		formatAverageWithUnit(avg, t),
+		formatValueWithUnit(min, t), formatValueWithUnit(max, t)))
+
+	if len(trendSeries) >= 2 {
+		chartW := dashboardChartWidth(cardWidth)
+		chartH := 5
+		chart := asciigraph.Plot(trendSeries,
+			asciigraph.Width(chartW),
+			asciigraph.Height(chartH),
+			asciigraph.Caption(fmt.Sprintf("last %d days", len(trendSeries))),
+		)
+		lines = append(lines, "")
+		lines = append(lines, chart)
+	}
+
+	if t.Target != nil {
+		pct := (latest / *t.Target) * 100
+		hitCount := 0
+		for _, v := range statsSeries {
+			if v >= *t.Target {
+				hitCount++
+			}
+		}
+		progressWidth := dashboardProgressWidth(cardWidth)
+		lines = append(lines, "")
+		lines = append(lines, fmt.Sprintf("Target: %s — hit %d/%d",
+			formatValueWithUnit(*t.Target, t), hitCount, len(statsSeries)))
+		lines = append(lines, ProgressBar(pct, progressWidth))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// renderLineChartAscii renders stats + asciigraph continuous line for numeric
+// trackers like weight where the trend shape is more important than raw values.
+func renderLineChartAscii(statsSeries, trendSeries []float64, t models.Tracker, cardWidth int) string {
+	p := palette()
+	if len(statsSeries) == 0 {
+		return lipgloss.NewStyle().Foreground(lipgloss.Color(p.Muted)).Render("No entries yet.")
+	}
+
+	latest := statsSeries[len(statsSeries)-1]
+	min, max, sum := statsSeries[0], statsSeries[0], 0.0
+	for _, v := range statsSeries {
+		if v < min {
+			min = v
+		}
+		if v > max {
+			max = v
+		}
+		sum += v
+	}
+	avg := sum / float64(len(statsSeries))
+
+	var lines []string
+	lines = append(lines, fmt.Sprintf("Latest: %s", formatValueWithUnit(latest, t)))
+	if len(statsSeries) >= 2 {
+		prev := statsSeries[len(statsSeries)-2]
+		arrow, color := deltaArrow(latest - prev)
+		arrowStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Bold(true)
+		lines = append(lines, fmt.Sprintf("vs prev: %s %s",
+			arrowStyle.Render(arrow), formatValueWithUnit(latest-prev, t)))
+	}
+	lines = append(lines, fmt.Sprintf("Avg: %s   Range: %s – %s",
+		formatAverageWithUnit(avg, t),
+		formatValueWithUnit(min, t), formatValueWithUnit(max, t)))
+
+	data := trendSeries
+	if len(data) < 2 {
+		data = statsSeries
+	}
+	if len(data) >= 2 {
+		chartW := dashboardChartWidth(cardWidth)
+		chartH := 6
+		chart := asciigraph.Plot(data,
+			asciigraph.Width(chartW),
+			asciigraph.Height(chartH),
+			asciigraph.Caption(fmt.Sprintf("last %d days", len(data))),
+		)
+		lines = append(lines, "")
+		lines = append(lines, chart)
+	}
+
+	if t.Target != nil {
+		pct := (latest / *t.Target) * 100
+		hitCount := 0
+		for _, v := range statsSeries {
+			if v >= *t.Target {
+				hitCount++
+			}
+		}
+		progressWidth := dashboardProgressWidth(cardWidth)
+		lines = append(lines, "")
+		lines = append(lines, fmt.Sprintf("Target: %s — hit %d/%d",
+			formatValueWithUnit(*t.Target, t), hitCount, len(statsSeries)))
+		lines = append(lines, ProgressBar(pct, progressWidth))
+	}
+	return strings.Join(lines, "\n")
+}
+
 func deltaArrow(delta float64) (string, string) {
 	p := palette()
 	if math.Abs(delta) < 1e-9 {

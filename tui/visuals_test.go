@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	"dailytrack/models"
 )
 
 func TestTrendDeltaStrip_IncludesTrendDirection(t *testing.T) {
@@ -80,5 +82,47 @@ func TestLeaderboardBars_RendersRankedRows(t *testing.T) {
 	}
 	if !strings.Contains(got, "↓") || !strings.Contains(got, "↑") {
 		t.Fatalf("LeaderboardBars() missing trend signs: %q", got)
+	}
+}
+
+func TestRenderBarChart_ReturnsNonEmptyForValidData(t *testing.T) {
+	tr := models.Tracker{Name: "Cards", Type: models.TrackerCount, Unit: "cards"}
+	stats := []float64{10, 15, 8, 20, 5}
+	trend := []float64{10, 15, 8, 20, 5}
+	result := renderBarChart(stats, trend, tr, 60)
+	if result == "" {
+		t.Error("expected non-empty output")
+	}
+	if !strings.Contains(result, "Latest") {
+		t.Errorf("expected 'Latest' header, got: %s", result)
+	}
+}
+
+func TestRenderBarChart_EmptyDataReturnsNoData(t *testing.T) {
+	tr := models.Tracker{Name: "Cards", Type: models.TrackerCount}
+	result := renderBarChart(nil, nil, tr, 60)
+	if result == "" {
+		t.Error("expected non-empty fallback")
+	}
+}
+
+func TestRenderLineChartAscii_ReturnsNonEmptyForValidData(t *testing.T) {
+	tr := models.Tracker{Name: "Weight", Type: models.TrackerNumeric, Unit: "lb"}
+	stats := []float64{170, 169.5, 168.8, 169, 168.2}
+	trend := []float64{170, 169.5, 168.8, 169, 168.2}
+	result := renderLineChartAscii(stats, trend, tr, 60)
+	if result == "" {
+		t.Error("expected non-empty output")
+	}
+	if !strings.Contains(result, "Latest") {
+		t.Errorf("expected 'Latest' header, got: %s", result)
+	}
+}
+
+func TestRenderLineChartAscii_EmptyDataReturnsNoData(t *testing.T) {
+	tr := models.Tracker{Name: "Weight", Type: models.TrackerNumeric}
+	result := renderLineChartAscii(nil, nil, tr, 60)
+	if result == "" {
+		t.Error("expected non-empty fallback")
 	}
 }
