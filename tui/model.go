@@ -1794,45 +1794,66 @@ func (m Model) viewCategory(cat models.Category) string {
 
 	for _, t := range cat.Trackers {
 		anchor := time.Now()
-		switch t.Type {
-		case models.TrackerBinary:
+		switch models.ResolveChartType(t) {
+		case models.ChartTypeHeatmap:
 			heat := db.BinaryByDate(m.entries, t.ID, anchor, limit)
 			pct := db.ConsistencyPct(m.entries, t.ID)
 			streak := db.CurrentStreak(m.entries, t.ID)
-			// Align the first visible heatmap cell with its real weekday.
 			firstShown := anchor.AddDate(0, 0, -(limit - 1))
 			offset := int(firstShown.Weekday())
-
 			content := fmt.Sprintf("Streak: %d days  |  All-time: %.0f%%\n\n", streak, pct) +
 				Heatmap(heat, offset)
 			boxes = append(boxes, renderCard(t.Name, palette().Primary, content, layout.CardWidth, layout.CardHeight))
 
-		case models.TrackerDuration, models.TrackerNumeric, models.TrackerCount:
-			// For stats (average, target hits), we use the compressed series of logged days.
-			statsSeries := db.NumericSeries(m.entries, t.ID)
-			// For the visual trend, we use a date-aligned series to show gaps.
-			trendSeries, _ := db.NumericByDate(m.entries, t.ID, anchor, limit)
+		case models.ChartTypeStrip:
+			heat := db.BinaryByDate(m.entries, t.ID, anchor, limit)
+			pct := db.ConsistencyPct(m.entries, t.ID)
+			streak := db.CurrentStreak(m.entries, t.ID)
+			strip := LastWeekStrip(heat)
+			content := fmt.Sprintf("Streak: %d days  |  All-time: %.0f%%\n\n%s", streak, pct, strip)
+			boxes = append(boxes, renderCard(t.Name, palette().Primary, content, layout.CardWidth, layout.CardHeight))
 
+		case models.ChartTypeSparkline:
+			statsSeries := db.NumericSeries(m.entries, t.ID)
+			trendSeries, _ := db.NumericByDate(m.entries, t.ID, anchor, limit)
 			content := renderLineChart(statsSeries, trendSeries, t, layout.CardWidth)
 			if goals := goalProgressLines(m.entries, t, layout.CardWidth-4); goals != "" {
 				content = content + "\n\n" + goals
 			}
 			boxes = append(boxes, renderCard(t.Name, palette().Primary, content, layout.CardWidth, layout.CardHeight))
 
-		case models.TrackerRating:
+		case models.ChartTypeBar:
+			statsSeries := db.NumericSeries(m.entries, t.ID)
+			trendSeries, _ := db.NumericByDate(m.entries, t.ID, anchor, limit)
+			content := renderBarChart(statsSeries, trendSeries, t, layout.CardWidth)
+			if goals := goalProgressLines(m.entries, t, layout.CardWidth-4); goals != "" {
+				content = content + "\n\n" + goals
+			}
+			boxes = append(boxes, renderCard(t.Name, palette().Primary, content, layout.CardWidth, layout.CardHeight))
+
+		case models.ChartTypeLine:
+			statsSeries := db.NumericSeries(m.entries, t.ID)
+			trendSeries, _ := db.NumericByDate(m.entries, t.ID, anchor, limit)
+			content := renderLineChartAscii(statsSeries, trendSeries, t, layout.CardWidth)
+			if goals := goalProgressLines(m.entries, t, layout.CardWidth-4); goals != "" {
+				content = content + "\n\n" + goals
+			}
+			boxes = append(boxes, renderCard(t.Name, palette().Primary, content, layout.CardWidth, layout.CardHeight))
+
+		case models.ChartTypeDistribution:
 			statsSeries := db.NumericSeries(m.entries, t.ID)
 			trendSeries, _ := db.NumericByDate(m.entries, t.ID, anchor, limit)
 			content := renderRatingCard(statsSeries, trendSeries, t, layout.CardWidth)
 			boxes = append(boxes, renderCard(t.Name, palette().Primary, content, layout.CardWidth, layout.CardHeight))
 
-		case models.TrackerText:
+		case models.ChartTypeText:
 			var logs []string
-			count := 0
+			textCount := 0
 			for _, e := range m.entries {
 				if v, ok := e.Data[t.ID].(string); ok && v != "" {
 					logs = append(logs, fmt.Sprintf("[%s] %s", e.Date, v))
-					count++
-					if count >= 3 {
+					textCount++
+					if textCount >= 3 {
 						break
 					}
 				}
