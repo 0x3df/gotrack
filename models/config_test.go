@@ -5,7 +5,7 @@ import "testing"
 func TestDefaultChartType(t *testing.T) {
 	cases := []struct {
 		typ  TrackerType
-		want string
+		want ChartType
 	}{
 		{TrackerBinary, ChartTypeHeatmap},
 		{TrackerDuration, ChartTypeSparkline},
@@ -13,6 +13,7 @@ func TestDefaultChartType(t *testing.T) {
 		{TrackerNumeric, ChartTypeLine},
 		{TrackerRating, ChartTypeDistribution},
 		{TrackerText, ChartTypeText},
+		{TrackerType("unknown"), ChartTypeSparkline},
 	}
 	for _, c := range cases {
 		got := DefaultChartType(c.typ)

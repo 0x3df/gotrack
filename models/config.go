@@ -8,6 +8,7 @@ import (
 
 type TrackerType string
 type ThemeName string
+type ChartType string
 
 const (
 	TrackerBinary   TrackerType = "binary"
@@ -24,14 +25,14 @@ const (
 )
 
 const (
-	ChartTypeAuto         = ""             // empty string = use default
-	ChartTypeSparkline    = "sparkline"    // stats text + sparkline bars
-	ChartTypeBar          = "bar"          // asciigraph bar chart (discrete)
-	ChartTypeLine         = "line"         // asciigraph continuous line
-	ChartTypeHeatmap      = "heatmap"      // GitHub-style grid
-	ChartTypeStrip        = "strip"        // compact 7-day row
-	ChartTypeDistribution = "distribution" // star rating + histogram
-	ChartTypeText         = "text"         // plain text list
+	ChartTypeAuto         ChartType = ""             // empty string = use default
+	ChartTypeSparkline    ChartType = "sparkline"    // stats text + sparkline bars
+	ChartTypeBar          ChartType = "bar"          // asciigraph bar chart (discrete)
+	ChartTypeLine         ChartType = "line"         // asciigraph continuous line
+	ChartTypeHeatmap      ChartType = "heatmap"      // GitHub-style grid
+	ChartTypeStrip        ChartType = "strip"        // compact 7-day row; selectable but not a type default
+	ChartTypeDistribution ChartType = "distribution" // star rating + histogram
+	ChartTypeText         ChartType = "text"         // plain text list
 )
 
 type Tracker struct {
@@ -43,7 +44,7 @@ type Tracker struct {
 	WeeklyTarget  *float64    `json:"weekly_target,omitempty"`  // sum over calendar week; nil = none
 	MonthlyTarget *float64    `json:"monthly_target,omitempty"` // sum over calendar month; nil = none
 	Order         int         `json:"order"`
-	ChartType     string      `json:"chart_type,omitempty"`
+	ChartType     ChartType   `json:"chart_type,omitempty"`
 }
 
 func (t TrackerType) IsValid() bool {
@@ -62,6 +63,15 @@ func (t ThemeName) IsValid() bool {
 	return false
 }
 
+func (c ChartType) IsValid() bool {
+	switch c {
+	case ChartTypeSparkline, ChartTypeBar, ChartTypeLine, ChartTypeHeatmap,
+		ChartTypeStrip, ChartTypeDistribution, ChartTypeText:
+		return true
+	}
+	return false
+}
+
 func NewTracker(name string, t TrackerType) Tracker {
 	if !t.IsValid() {
 		panic("invalid TrackerType: " + string(t))
@@ -74,7 +84,7 @@ func NewTracker(name string, t TrackerType) Tracker {
 	}
 }
 
-func DefaultChartType(t TrackerType) string {
+func DefaultChartType(t TrackerType) ChartType {
 	switch t {
 	case TrackerBinary:
 		return ChartTypeHeatmap
@@ -93,7 +103,7 @@ func DefaultChartType(t TrackerType) string {
 	}
 }
 
-func ResolveChartType(t Tracker) string {
+func ResolveChartType(t Tracker) ChartType {
 	if t.ChartType != ChartTypeAuto {
 		return t.ChartType
 	}
@@ -190,10 +200,12 @@ func NormalizeConfig(cfg *Config) {
 	for catIdx := range cfg.Categories {
 		for trackerIdx := range cfg.Categories[catIdx].Trackers {
 			tracker := &cfg.Categories[catIdx].Trackers[trackerIdx]
-			if strings.TrimSpace(tracker.Unit) != "" {
-				continue
+			if strings.TrimSpace(tracker.Unit) == "" {
+				tracker.Unit = DefaultUnit(tracker.Name, tracker.Type)
 			}
-			tracker.Unit = DefaultUnit(tracker.Name, tracker.Type)
+			if tracker.ChartType != ChartTypeAuto && !tracker.ChartType.IsValid() {
+				tracker.ChartType = ChartTypeAuto
+			}
 		}
 	}
 }
