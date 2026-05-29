@@ -41,19 +41,19 @@ func (m Model) renderHero(outerWidth int) string {
 	}
 	viz := heroVisuals[idx]
 
-	// Inner dimensions: border + padding + title + footer.
-	const heroHeight = 22
+	// Base dimensions.
+	const baseHeroHeight = 22
 	const framePadding = 2
 	innerWidth := outerWidth - 2*framePadding - 2 // border
 	if innerWidth < 20 {
 		innerWidth = 20
 	}
-	innerHeight := heroHeight - 2 - 2 - 3 // border+padding+title+footer
-	if innerHeight < 6 {
-		innerHeight = 6
+	baseInnerHeight := baseHeroHeight - 2 - 2 - 3 // border+padding+title+footer
+	if baseInnerHeight < 6 {
+		baseInnerHeight = 6
 	}
 
-	body := viz.Render(m, innerWidth, innerHeight)
+	body := viz.Render(m, innerWidth, baseInnerHeight)
 
 	titleStyle := lipgloss.NewStyle().
 		Foreground(lipgloss.Color(p.ActiveTabBg)).
@@ -78,15 +78,15 @@ func (m Model) renderHero(outerWidth int) string {
 		lipgloss.NewStyle().Width(innerWidth).Align(lipgloss.Center).Render(body),
 	)
 
-	card := lipgloss.NewStyle().
+	cardStyle := lipgloss.NewStyle().
 		Border(lipgloss.DoubleBorder()).
 		BorderForeground(lipgloss.Color(p.ActiveTabBg)).
 		Padding(1, framePadding).
-		Width(outerWidth - 2).
-		Height(heroHeight - 2).
-		Render(lipgloss.JoinVertical(lipgloss.Center, content, "", footer))
+		Width(outerWidth - 2)
 
-	return card
+	// We no longer set a hard .Height() here so the card can expand
+	// if the hero visual (like the Tracker Wall) is long.
+	return cardStyle.Render(lipgloss.JoinVertical(lipgloss.Center, content, "", footer))
 }
 
 // ─── Hero visual #1: Yearly Pulse ────────────────────────────────────────
@@ -252,9 +252,16 @@ func renderHeroTrackerWall(m Model, innerWidth, innerHeight int) string {
 
 	const weeks = 4
 	const days = weeks * 7
-	const labelWidth = 20
+	const labelWidth = 28
 	const summaryWidth = 10
 	const weekGap = 2
+
+	nameCount := map[string]int{}
+	for _, cat := range m.config.Categories {
+		for _, t := range cat.Trackers {
+			nameCount[t.Name]++
+		}
+	}
 
 	// Build the 28-date window ending on today, aligned so the far-right
 	// column is today. Group into 4 consecutive week-blocks of 7 cells each.
@@ -297,21 +304,18 @@ func renderHeroTrackerWall(m Model, innerWidth, innerHeight int) string {
 	rows = append(rows, weekHeader)
 	rows = append(rows, weekdayHeader)
 
-	shown := 0
-	maxRows := innerHeight - 4 // week header + weekday header + blank + legend
-	if maxRows < 3 {
-		maxRows = 3
-	}
+	loggedTotal := 0
 	for _, cat := range m.config.Categories {
 		for _, t := range cat.Trackers {
-			if shown >= maxRows {
-				break
-			}
 			if t.Type == models.TrackerText {
 				continue
 			}
+			displayName := t.Name
+			if nameCount[t.Name] > 1 {
+				displayName = cat.Name + " · " + t.Name
+			}
 			icon := trackerTypeIcon(t.Type)
-			label := fmt.Sprintf("%s %-*s", icon, labelWidth-2, truncate(t.Name, labelWidth-3))
+			label := fmt.Sprintf("%s %-*s", icon, labelWidth-2, truncate(displayName, labelWidth-3))
 			line := label + "  "
 
 			logged, hit, total := 0, 0, 0
@@ -376,10 +380,7 @@ func renderHeroTrackerWall(m Model, innerWidth, innerHeight int) string {
 			}
 			line += "  " + mutedStyle.Render(fmt.Sprintf("%-*s", summaryWidth, summary))
 			rows = append(rows, line)
-			shown++
-		}
-		if shown >= maxRows {
-			break
+			loggedTotal++
 		}
 	}
 
@@ -436,9 +437,16 @@ func renderHeroWeekdayRhythm(m Model, innerWidth, innerHeight int) string {
 		return mutedLine("No entries yet.")
 	}
 
-	labelWidth := 22
+	labelWidth := 28
 	cellWidth := 5
 	mutedStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(p.Muted))
+
+	nameCount := map[string]int{}
+	for _, cat := range m.config.Categories {
+		for _, t := range cat.Trackers {
+			nameCount[t.Name]++
+		}
+	}
 
 	days := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
 	header := strings.Repeat(" ", labelWidth+2)
@@ -458,7 +466,11 @@ func renderHeroWeekdayRhythm(m Model, innerWidth, innerHeight int) string {
 				break
 			}
 			w := db.BinaryWeekdayConsistency(m.entries, t.ID)
-			label := fmt.Sprintf("%-*s", labelWidth, truncate(t.Name, labelWidth-1))
+			displayName := t.Name
+			if nameCount[t.Name] > 1 {
+				displayName = cat.Name + " · " + t.Name
+			}
+			label := fmt.Sprintf("%-*s", labelWidth, truncate(displayName, labelWidth-1))
 			line := label + "  "
 			for i := 0; i < 7; i++ {
 				line += rhythmCell(w[i], cellWidth, p)
@@ -521,11 +533,23 @@ func renderHeroMomentumPodium(m Model, innerWidth, innerHeight int) string {
 	trackerLabel := map[string]string{}
 	trackerLookup := map[string]models.Tracker{}
 	var trackerIDs []string
+
+	nameCount := map[string]int{}
+	for _, cat := range m.config.Categories {
+		for _, t := range cat.Trackers {
+			nameCount[t.Name]++
+		}
+	}
+
 	for _, c := range m.config.Categories {
 		for _, t := range c.Trackers {
 			if t.Type == models.TrackerDuration || t.Type == models.TrackerCount || t.Type == models.TrackerNumeric {
 				trackerIDs = append(trackerIDs, t.ID)
-				trackerLabel[t.ID] = t.Name
+				displayName := t.Name
+				if nameCount[t.Name] > 1 {
+					displayName = c.Name + " · " + t.Name
+				}
+				trackerLabel[t.ID] = displayName
 				trackerLookup[t.ID] = t
 			}
 		}
